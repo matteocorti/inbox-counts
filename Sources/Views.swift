@@ -6,6 +6,8 @@ struct InboxPopover: View {
     @ObservedObject var model: InboxModel
     let showHistory: () -> Void
     let showSetup: () -> Void
+    let showSettings: () -> Void
+    let checkForUpdates: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
@@ -34,6 +36,8 @@ struct InboxPopover: View {
             Button(model.refreshing ? "Refreshing…" : "Refresh Now", action: model.refresh).disabled(model.refreshing)
             Button("Hourly History…", action: showHistory)
             Button("Outlook Setup…", action: showSetup)
+            Button("Settings…", action: showSettings)
+            Button("Check for Updates…", action: checkForUpdates)
             Divider()
             Button("Quit Inbox Counts") { NSApp.terminate(nil) }
         }
@@ -203,5 +207,40 @@ struct OutlookSetupView: View {
                 .disabled(form.clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var updater: AppUpdater
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Inbox refresh").font(.headline)
+            Picker("Refresh automatically", selection: $settings.refreshInterval) {
+                ForEach(AppSettings.intervals, id: \.self) { seconds in
+                    Text(seconds == 0 ? "Manually" : "Every \(seconds / 60) minute\(seconds == 60 ? "" : "s")")
+                        .tag(seconds)
+                }
+            }
+            Text("Changes apply immediately. Refresh Now is always available.")
+                .font(.caption).foregroundStyle(.secondary)
+            Divider()
+            Text("App updates").font(.headline)
+            Text("Installed version: \(updater.currentVersion)").foregroundStyle(.secondary)
+            Text(updater.status).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Check for Updates…", action: updater.check).disabled(updater.busy)
+                if updater.available != nil {
+                    Button("Install and Relaunch…", action: updater.confirmInstall)
+                        .disabled(updater.busy)
+                }
+                if updater.busy { ProgressView().controlSize(.small) }
+            }
+            Link("View Releases", destination: AppUpdater.releasesURL)
+            Spacer(minLength: 0)
+        }
+        .padding(22)
+        .frame(width: 460, height: 420)
     }
 }

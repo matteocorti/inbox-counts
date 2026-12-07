@@ -19,4 +19,43 @@ The build produces a locally signed universal app for Apple silicon and Intel. S
 - **Legacy Outlook** reads the default inbox through macOS Automation.
 - **Microsoft Graph** reads the signed-in Microsoft 365 or Outlook.com inbox and requires an approved app registration with delegated `Mail.ReadBasic` permission.
 
-Open **Hourly History** from the tray icon. While Inbox Counts is running, it checks every five minutes and keeps the latest successful reading for each inbox each hour. The history file stores timestamps and counts locally.
+Open **Hourly History** from the tray icon. While Inbox Counts is running, it checks at the interval selected in **Settings…** (five minutes by default) and keeps the latest successful reading for each inbox each hour. The history file stores timestamps and counts locally.
+
+## Refresh and updates
+
+Open **Settings…** from the tray icon to choose manual refresh or an interval
+of 1, 2, 5, 10, 15, 30, or 60 minutes. The selection is saved and applies
+immediately. The app also refreshes at launch and, when automatic refresh is
+enabled, when the Mac wakes. **Refresh Now** works at any interval.
+
+Choose **Check for Updates…** in the tray menu or Settings to check the latest
+published stable GitHub release. If a newer version is available, choose
+**Install and Relaunch…** and confirm. The updater verifies the GitHub asset's
+SHA-256 checksum, app identity, release version, and code signature before
+replacing the running copy. Settings, Keychain credentials, and history are
+stored outside the app and retained. Use a writable Applications folder;
+translocated apps must be moved and reopened first. Update checks and
+installation happen only when requested.
+
+### Publishing a release
+
+1. Set `CFBundleShortVersionString` and increment `CFBundleVersion` in `Info.plist`.
+   Use a stable numeric version such as `1.2` or `1.2.1`.
+2. Run `bash Scripts/test.sh`, then `bash Scripts/package-release.sh v1.2`
+   with the matching version. Packaging requires the same tools and Outlook
+   installation as a normal build and produces `build/Inbox-Counts.zip`.
+3. Publish a GitHub release in this repository with the matching tag (`v1.2`)
+   and attach **Inbox-Counts.zip**. Mark it as the latest stable release.
+   GitHub supplies the asset's SHA-256 digest used by the updater.
+
+Source-only releases, drafts, and prereleases cannot be installed through the
+updater. A release without the app asset or its checksum reports a useful error
+and offers a link to the releases page. Builds currently use local ad-hoc signing,
+just like the original app; packaging does not add Developer ID notarization.
+
+### Tests
+
+Run `bash Scripts/test.sh` on macOS. It covers numeric version ordering, release
+selection and validation, refresh preference persistence, installer replacement,
+and rollback after replacement or relaunch failure. Build both supported
+architectures with `bash build.sh`.

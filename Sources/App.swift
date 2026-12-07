@@ -172,11 +172,14 @@ final class InboxModel: ObservableObject {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = InboxModel()
+    private let settings = AppSettings()
+    private let updater = AppUpdater()
     private var item: NSStatusItem!
     private var popover: NSPopover!
     private var timer: Timer?
     private var historyWindow: NSWindow?
     private var setupWindow: NSWindow?
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -190,16 +193,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController = NSHostingController(rootView: InboxPopover(
             model: model,
             showHistory: { [weak self] in self?.showHistory() },
-            showSetup: { [weak self] in self?.showSetup() }
+            showSetup: { [weak self] in self?.showSetup() },
+            showSettings: { [weak self] in self?.showSettings() },
+            checkForUpdates: { [weak self] in self?.showSettings(checkForUpdates: true) }
         ))
         model.onStatusChange = { [weak self] in self?.updateStatus() }
         updateStatus()
         model.refresh()
-        let timer = Timer(timeInterval: 5 * 60, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
-        timer.tolerance = 15
+        settings.onRefreshIntervalChange = { [weak self] in self?.scheduleRefresh() }
+        scheduleRefresh()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    private func scheduleRefresh() {
+        timer?.invalidate()
+        timer = nil
+        guard settings.refreshInterval > 0 else { return }
+        let timer = Timer(timeInterval: TimeInterval(settings.refreshInterval), target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
+        timer.tolerance = min(15, TimeInterval(settings.refreshInterval) / 10)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refresh), name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    @objc private func wake() {
+        if settings.refreshInterval > 0 { model.refresh() }
     }
 
     @objc private func refresh() { model.refresh() }
@@ -243,6 +260,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         setupWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func showSettings(checkForUpdates: Bool = false) {
+        popover.performClose(nil)
+        if settingsWindow == nil {
+            settingsWindow = makeWindow(title: "Settings", size: NSSize(width: 460, height: 420),
+                                        root: SettingsView(settings: settings, updater: updater), resizable: false)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        if checkForUpdates { updater.check() }
     }
 
     private func makeWindow<Content: View>(title: String, size: NSSize, root: Content, resizable: Bool) -> NSWindow {

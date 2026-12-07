@@ -64,8 +64,9 @@ removes the stored Microsoft refresh token.
 Hourly history
 --------------
 
-The app refreshes at launch, every five minutes while running, when
-your Mac wakes, and when you choose Refresh Now. Apple Mail and Legacy
+The app refreshes at launch and when you choose Refresh Now. In Settings,
+choose an automatic refresh interval from 1 to 60 minutes (five minutes by
+default), or Manually. Automatic mode also refreshes when your Mac wakes. Apple Mail and Legacy
 Outlook must be open for local readings. Hourly History shows the most
 recent successful reading each hour, starting when the app first runs.
 The chart leaves gaps for missing hours and retains up to 90 days.
@@ -73,6 +74,17 @@ An asterisk in the menu bar marks a last-known count after a refresh fails.
 
 The local history contains timestamps and numeric counts. It is saved at
 ~/Library/Application Support/Inbox Counts/history.json.
+
+App updates
+-----------
+
+Choose Check for Updates from the tray menu or Settings. When a newer stable
+GitHub release is available, choose Install and Relaunch and confirm. Keep
+the app in a writable Applications folder. The updater downloads the release,
+checks its SHA-256 checksum, identity, version, and code signature, then replaces
+and reopens the app. Settings and hourly history are preserved. Updates are
+checked and installed only when you request them. View Releases opens the
+GitHub releases page if a download is missing or installation fails.
 
 Source
 ------

@@ -6,6 +6,7 @@ destination="${1:-$project_dir/build}"
 app="$destination/Inbox Counts.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$project_dir/build"
 cp "$project_dir/Info.plist" "$app/Contents/Info.plist"
+cp "$project_dir/Scripts/InstallUpdate.sh" "$app/Contents/Resources/InstallUpdate.sh"
 
 for script in Mail Outlook; do
     /usr/bin/osacompile -o "$app/Contents/Resources/$script.scpt" "$project_dir/Scripts/$script.applescript"
