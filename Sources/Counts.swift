@@ -97,6 +97,35 @@ enum History {
         var id: String { sample.id }
     }
 
+    struct TotalPoint: Identifiable {
+        let hour: Date
+        let count: Int
+        let segment: Date
+        var id: Date { hour }
+    }
+
+    /// Only sum complete hourly pairs, leaving gaps when either inbox is missing.
+    static func totals(_ samples: [InboxSample], from start: Date, through end: Date) -> [TotalPoint] {
+        let hours = Dictionary(grouping: samples.filter { (start...end).contains($0.hour) }, by: \.hour)
+        var segmentStart = start
+        var previous: Date?
+        return hours.keys.sorted().compactMap { hour in
+            let readings = hours[hour]!
+            guard readings.count == InboxSource.allCases.count,
+                  Set(readings.map(\.source)).count == InboxSource.allCases.count,
+                  readings.allSatisfy({ $0.count >= 0 }) else { return nil }
+            var total = 0
+            for reading in readings {
+                let sum = total.addingReportingOverflow(reading.count)
+                guard !sum.overflow else { return nil }
+                total = sum.partialValue
+            }
+            if previous != hour.addingTimeInterval(-3600) { segmentStart = hour }
+            previous = hour
+            return TotalPoint(hour: hour, count: total, segment: segmentStart)
+        }
+    }
+
     static func plot(_ samples: [InboxSample], from start: Date, through end: Date) -> [PlotPoint] {
         InboxSource.allCases.flatMap { source in
             let relevant = samples.filter { $0.source == source && (start...end).contains($0.hour) }

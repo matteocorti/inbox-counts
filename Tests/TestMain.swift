@@ -83,6 +83,35 @@ struct Tests {
             defaults.set(invalid, forKey: "mailColor")
             precondition(AppSettings(defaults: defaults).mailColor == .indigo)
         }
-        print("Passed release selection, version comparison, refresh settings, color persistence, and menu bar color tests.")
+        precondition(!settings.showTotal)
+        settings.showTotal = true
+        precondition(AppSettings(defaults: defaults).showTotal)
+        settings.showTotal = false
+        precondition(!AppSettings(defaults: defaults).showTotal)
+        let first = History.hour(of: Date(timeIntervalSince1970: 1_700_000_000))
+        func sample(_ source: InboxSource, _ hour: Int, _ count: Int) -> InboxSample {
+            InboxSample(source: source, hour: first.addingTimeInterval(Double(hour) * 3600), count: count)
+        }
+        let last = first.addingTimeInterval(4 * 3600)
+        let samples = [sample(.outlook, 4, 6), sample(.mail, 0, 10), sample(.outlook, 0, 20),
+                       sample(.mail, 1, 0), sample(.outlook, 1, 0), sample(.mail, 2, 50),
+                       sample(.mail, 3, 2), sample(.outlook, 3, 3), sample(.mail, 4, 4),
+                       sample(.mail, -1, 100), sample(.outlook, -1, 100),
+                       sample(.mail, 5, 100), sample(.outlook, 5, 100)]
+        let totals = History.totals(samples, from: first, through: last)
+        precondition(totals.map(\.count) == [30, 0, 5, 10])
+        precondition(totals.map(\.hour) == [0, 1, 3, 4].map { first.addingTimeInterval(Double($0) * 3600) })
+        precondition(totals[0].segment == totals[1].segment)
+        precondition(totals[2].segment == totals[3].segment)
+        precondition(totals[0].segment != totals[2].segment)
+        precondition(History.totals([], from: first, through: last).isEmpty)
+        precondition(History.totals([sample(.mail, 0, 10)], from: first, through: last).isEmpty)
+        for invalid in [[sample(.mail, 0, Int.max), sample(.outlook, 0, 1)],
+                        [sample(.mail, 0, -1), sample(.outlook, 0, 1)],
+                        [sample(.mail, 0, 1), sample(.mail, 0, 2)],
+                        [sample(.mail, 0, 1), sample(.mail, 0, 2), sample(.outlook, 0, 3)]] {
+            precondition(History.totals(invalid, from: first, through: last).isEmpty)
+        }
+        print("Passed release, settings, color, and hourly total tests (complete pairs, gaps, zeros, bounds, duplicates, and overflow).")
     }
 }

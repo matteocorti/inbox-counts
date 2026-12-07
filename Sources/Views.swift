@@ -74,12 +74,17 @@ struct HistoryView: View {
         let end = History.hour(of: .now)
         let start = end.addingTimeInterval(-Double(range.hours - 1) * 3600)
         let points = History.plot(model.samples, from: start, through: end)
+        let totals = settings.showTotal ? History.totals(model.samples, from: start, through: end) : []
+        let colors: KeyValuePairs<String, Color> = settings.showTotal
+            ? ["Apple Mail": settings.mailColor, "Outlook": settings.outlookColor, "Total": .primary]
+            : ["Apple Mail": settings.mailColor, "Outlook": settings.outlookColor]
 
         VStack(alignment: .leading, spacing: 18) {
             Picker("Time range", selection: $options.range) {
                 ForEach(HistoryRange.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
+            Toggle("Show total (dotted line)", isOn: $settings.showTotal)
             if points.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "chart.xyaxis.line").font(.system(size: 27)).foregroundStyle(.secondary)
@@ -88,27 +93,43 @@ struct HistoryView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Chart(points) { point in
-                    LineMark(
-                        x: .value("Hour", point.sample.hour),
-                        y: .value("Messages", point.sample.count),
-                        series: .value("Sequence", point.segment)
-                    )
-                    .foregroundStyle(by: .value("Inbox", point.sample.source.label))
-                    PointMark(
-                        x: .value("Hour", point.sample.hour),
-                        y: .value("Messages", point.sample.count)
-                    )
-                    .foregroundStyle(by: .value("Inbox", point.sample.source.label))
-                    .symbolSize(range == .day ? 23 : 9)
+                Chart {
+                    ForEach(points) { point in
+                        LineMark(
+                            x: .value("Hour", point.sample.hour),
+                            y: .value("Messages", point.sample.count),
+                            series: .value("Sequence", point.segment)
+                        )
+                        .foregroundStyle(by: .value("Inbox", point.sample.source.label))
+                        PointMark(
+                            x: .value("Hour", point.sample.hour),
+                            y: .value("Messages", point.sample.count)
+                        )
+                        .foregroundStyle(by: .value("Inbox", point.sample.source.label))
+                        .symbolSize(range == .day ? 23 : 9)
+                    }
+                    ForEach(totals) { point in
+                        LineMark(
+                            x: .value("Hour", point.hour),
+                            y: .value("Messages", point.count),
+                            series: .value("Sequence", "total-\(point.segment.timeIntervalSince1970)")
+                        )
+                        .foregroundStyle(by: .value("Inbox", "Total"))
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5]))
+                        PointMark(x: .value("Hour", point.hour), y: .value("Messages", point.count))
+                            .foregroundStyle(by: .value("Inbox", "Total"))
+                            .symbolSize(range == .day ? 16 : 6)
+                    }
                 }
                 .chartXScale(domain: start...end.addingTimeInterval(3600))
-                .chartForegroundStyleScale(["Apple Mail": settings.mailColor, "Outlook": settings.outlookColor])
+                .chartForegroundStyleScale(colors)
                 .chartYAxisLabel("Messages")
                 .accessibilityLabel("Hourly inbox totals")
                 .frame(maxHeight: .infinity)
             }
-            Text(model.historyError ?? "Each point uses the last successful reading in its hour. Gaps show missing readings.")
+            Text(model.historyError ?? (settings.showTotal
+                ? "Each point uses the last successful reading in its hour. The dotted total adds both inboxes only for hours with both readings. Gaps show missing readings."
+                : "Each point uses the last successful reading in its hour. Gaps show missing readings."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -232,6 +253,7 @@ struct SettingsView: View {
             ColorPicker("Outlook", selection: $settings.outlookColor, supportsOpacity: false)
             Toggle("Use graph colors for menu bar numbers", isOn: $settings.colorMenuBarNumbers)
             Button("Reset Graph Colors", action: settings.resetColors)
+            Toggle("Show total as a dotted line in the graph", isOn: $settings.showTotal)
             Divider()
             Text("App updates").font(.headline)
             Text("Installed version: \(updater.currentVersion)").foregroundStyle(.secondary)

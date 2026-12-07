@@ -75,6 +75,11 @@ An asterisk in the menu bar marks a last-known count after a refresh fails.
 The local history contains timestamps and numeric counts. It is saved at
 ~/Library/Application Support/Inbox Counts/history.json.
 
+To show the combined inbox total, enable Show total (dotted line) in Hourly
+History or Settings. The option is saved and off by default. The dotted line
+adds both inboxes for each hour only when both readings are present. Missing
+readings leave a gap in the total.
+
 Graph colors
 ------------
 

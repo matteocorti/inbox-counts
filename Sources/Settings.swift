@@ -22,6 +22,9 @@ final class AppSettings: ObservableObject {
             onAppearanceChange?()
         }
     }
+    @Published var showTotal: Bool {
+        didSet { defaults.set(showTotal, forKey: "showTotal") }
+    }
     var onAppearanceChange: (() -> Void)?
     var onRefreshIntervalChange: (() -> Void)?
     private let defaults: UserDefaults
@@ -31,6 +34,7 @@ final class AppSettings: ObservableObject {
         mailColor = Self.loadColor(defaults, key: "mailColor", fallback: .indigo)
         outlookColor = Self.loadColor(defaults, key: "outlookColor", fallback: .teal)
         colorMenuBarNumbers = defaults.bool(forKey: "colorMenuBarNumbers")
+        showTotal = defaults.bool(forKey: "showTotal")
         let saved = defaults.object(forKey: "refreshInterval") as? Int ?? 300
         refreshInterval = Self.intervals.contains(saved) ? saved : 300
     }

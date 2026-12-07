@@ -46,6 +46,15 @@ This option is off by default; the separator and unavailable counts keep the
 system text color. Colors and the menu bar option are saved between launches.
 Use **Reset Graph Colors** to restore indigo and teal.
 
+### Optional total line
+
+Enable **Show total (dotted line)** in **Hourly History**, or the matching
+option in Settings, to show the combined Apple Mail and work inbox total.
+The choice is saved and is off by default. The dotted line uses the system
+foreground color and sums the last successful reading for each inbox in each
+hour. A total is shown only when both inboxes have a reading for that hour;
+missing hours leave gaps rather than displaying a partial total.
+
 ### Publishing a release
 
 1. Set `CFBundleShortVersionString` and increment `CFBundleVersion` in `Info.plist`.
