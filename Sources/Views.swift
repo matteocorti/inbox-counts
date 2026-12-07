@@ -1,0 +1,207 @@
+import AppKit
+import Charts
+import SwiftUI
+
+struct InboxPopover: View {
+    @ObservedObject var model: InboxModel
+    let showHistory: () -> Void
+    let showSetup: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text("Inbox Counts").font(.headline)
+            ForEach(InboxSource.allCases, id: \.self) { source in
+                let reading = model.readings[source]
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(source.label)
+                        Spacer()
+                        Text(reading?.count?.formatted() ?? "–").monospacedDigit().fontWeight(.semibold)
+                    }
+                    if source == .outlook, model.thunderbirdUsername != nil {
+                        Text("Synced by Thunderbird").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let date = reading?.updated {
+                        Text("Updated \(date.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let error = reading?.error {
+                        Text(error).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Divider()
+            Button(model.refreshing ? "Refreshing…" : "Refresh Now", action: model.refresh).disabled(model.refreshing)
+            Button("Hourly History…", action: showHistory)
+            Button("Outlook Setup…", action: showSetup)
+            Divider()
+            Button("Quit Inbox Counts") { NSApp.terminate(nil) }
+        }
+        .buttonStyle(.link)
+        .padding(16)
+        .frame(width: 315)
+    }
+}
+
+private enum HistoryRange: String, CaseIterable, Identifiable {
+    case day = "24 hours", week = "7 days", month = "30 days", quarter = "90 days"
+    var id: Self { self }
+    var hours: Int {
+        switch self {
+        case .day: 24
+        case .week: 168
+        case .month: 720
+        case .quarter: 2160
+        }
+    }
+}
+
+private final class HistoryOptions: ObservableObject {
+    @Published var range: HistoryRange = .day
+}
+
+struct HistoryView: View {
+    @ObservedObject var model: InboxModel
+    @StateObject private var options = HistoryOptions()
+
+    var body: some View {
+        let range = options.range
+        let end = History.hour(of: .now)
+        let start = end.addingTimeInterval(-Double(range.hours - 1) * 3600)
+        let points = History.plot(model.samples, from: start, through: end)
+
+        VStack(alignment: .leading, spacing: 18) {
+            Picker("Time range", selection: $options.range) {
+                ForEach(HistoryRange.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if points.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "chart.xyaxis.line").font(.system(size: 27)).foregroundStyle(.secondary)
+                    Text("No readings in this period").font(.headline)
+                    Text("History starts with the first successful inbox count.").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Chart(points) { point in
+                    LineMark(
+                        x: .value("Hour", point.sample.hour),
+                        y: .value("Messages", point.sample.count),
+                        series: .value("Sequence", point.segment)
+                    )
+                    .foregroundStyle(by: .value("Inbox", point.sample.source.label))
+                    PointMark(
+                        x: .value("Hour", point.sample.hour),
+                        y: .value("Messages", point.sample.count)
+                    )
+                    .foregroundStyle(by: .value("Inbox", point.sample.source.label))
+                    .symbolSize(range == .day ? 23 : 9)
+                }
+                .chartXScale(domain: start...end.addingTimeInterval(3600))
+                .chartForegroundStyleScale(["Apple Mail": Color.indigo, "Outlook": Color.teal])
+                .chartYAxisLabel("Messages")
+                .accessibilityLabel("Hourly inbox totals")
+                .frame(maxHeight: .infinity)
+            }
+            Text(model.historyError ?? "Each point uses the last successful reading in its hour. Gaps show missing readings.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(minWidth: 540, minHeight: 340)
+    }
+}
+
+private final class OutlookForm: ObservableObject {
+    @Published var clientID = ""
+    @Published var tenant = "common"
+    @Published var thunderbirdUsername = ""
+    @Published var showGraph = false
+}
+
+struct OutlookSetupView: View {
+    @ObservedObject var model: InboxModel
+    @StateObject private var form = OutlookForm()
+
+    private var source: String {
+        if model.graphConfiguration != nil { return "Microsoft Graph" }
+        if model.thunderbirdUsername != nil { return "Thunderbird’s synced work inbox" }
+        return "Legacy Outlook’s default inbox"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Outlook inbox").font(.title2.bold())
+            Text("Current source: \(source)").foregroundStyle(.secondary)
+            Divider()
+            Text("Thunderbird").font(.headline)
+            Text("Sign in to your work inbox in Thunderbird using IMAP and keep Thunderbird open. Enter the username from its Server Settings.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                TextField("Thunderbird IMAP username", text: $form.thunderbirdUsername)
+                let username = form.thunderbirdUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+                Button("Use Thunderbird") { model.useLocalOutlook(thunderbirdUsername: username) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(username.isEmpty || model.connecting)
+            }
+            if model.graphConfiguration != nil || model.thunderbirdUsername != nil {
+                Button("Use Legacy Outlook") { model.useLocalOutlook(thunderbirdUsername: nil) }
+                    .disabled(model.connecting)
+            }
+
+            Divider()
+            DisclosureGroup("Microsoft Graph", isExpanded: $form.showGraph) {
+                graphForm
+                    .padding(.top, 8)
+            }
+            if let error = model.setupError {
+                Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(22)
+        .frame(width: 480, height: 535)
+        .onAppear {
+            form.thunderbirdUsername = model.thunderbirdUsername ?? ""
+            if let config = model.graphConfiguration {
+                form.clientID = config.clientID
+                form.tenant = config.tenant
+                form.showGraph = true
+            }
+        }
+    }
+
+    private var graphForm: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let code = model.deviceCode {
+                Text("Enter this code on the Microsoft sign-in page.")
+                Text(code.user_code).font(.title.monospaced()).textSelection(.enabled)
+                HStack {
+                    Button("Open Microsoft Sign-in") { NSWorkspace.shared.open(code.verification_uri) }
+                    Button("Copy Code") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(code.user_code, forType: .string)
+                    }
+                }
+            } else {
+                TextField("Application (client) ID", text: $form.clientID).disabled(model.connecting)
+                TextField("Directory (tenant) ID", text: $form.tenant).disabled(model.connecting)
+                Text("Use a Microsoft Entra public-client app with delegated Mail.ReadBasic permission. See Setup.txt.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if model.connecting {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Button("Cancel", action: model.cancelSignIn)
+                }
+            } else {
+                Button(model.graphConfiguration == nil ? "Connect Microsoft Graph" : "Reconnect Microsoft Graph") {
+                    model.connect(clientID: form.clientID, tenant: form.tenant)
+                }
+                .disabled(form.clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+}

@@ -1,0 +1,269 @@
+import AppKit
+import SwiftUI
+
+struct Reading {
+    var count: Int?
+    var updated: Date?
+    var error: String?
+}
+
+@MainActor
+final class InboxModel: ObservableObject {
+    @Published private(set) var readings: [InboxSource: Reading] = [:]
+    @Published private(set) var samples: [InboxSample] = []
+    @Published private(set) var historyError: String?
+    @Published private(set) var refreshing = false
+    @Published private(set) var thunderbirdUsername: String?
+    @Published private(set) var graphConfiguration: GraphConfiguration?
+    @Published private(set) var deviceCode: GraphDeviceCode?
+    @Published private(set) var connecting = false
+    @Published private(set) var setupError: String?
+
+    private let historyURL: URL
+    private let graph = OutlookGraph()
+    private var signInTask: Task<Void, Never>?
+    private var historyLoaded = false
+    private var outlookGeneration = 0
+    var onStatusChange: (() -> Void)?
+
+    init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        historyURL = support.appendingPathComponent("Inbox Counts/history.json")
+        if let data = UserDefaults.standard.data(forKey: "outlookGraph"),
+           let configuration = try? JSONDecoder().decode(GraphConfiguration.self, from: data) {
+            graphConfiguration = try? GraphConfiguration(clientID: configuration.clientID, tenant: configuration.tenant)
+        }
+        thunderbirdUsername = UserDefaults.standard.string(forKey: "thunderbirdUsername")
+        do {
+            samples = try History.load(from: historyURL)
+            historyLoaded = true
+        } catch {
+            historyError = "Couldn’t open the saved history. New readings are available for this session."
+        }
+    }
+
+    func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        let generation = outlookGeneration
+        let config = graphConfiguration
+        let username = thunderbirdUsername
+        Task {
+            async let mail: Void = update(.mail)
+            async let outlook: Void = update(.outlook, using: config, thunderbirdUsername: username, generation: generation)
+            _ = await (mail, outlook)
+            refreshing = false
+            if generation != outlookGeneration { refresh() }
+        }
+    }
+
+    private func update(_ source: InboxSource, using config: GraphConfiguration? = nil, thunderbirdUsername: String? = nil, generation: Int? = nil) async {
+        let result: Result<Int, Error>
+        do {
+            if let config {
+                result = .success(try await graph.count(config))
+            } else if let thunderbirdUsername {
+                result = .success(try await ThunderbirdInbox.count(username: thunderbirdUsername))
+            } else {
+                result = .success(try await LocalInbox.count(source))
+            }
+        } catch {
+            result = .failure(error)
+        }
+        guard generation == nil || generation == outlookGeneration else { return }
+        switch result {
+        case .success(let count):
+            record(count, source: source)
+        case .failure(let error):
+            var reading = readings[source] ?? Reading()
+            reading.error = error.localizedDescription
+            readings[source] = reading
+            onStatusChange?()
+        }
+    }
+
+    private func record(_ count: Int, source: InboxSource) {
+        let now = Date()
+        readings[source] = Reading(count: count, updated: now)
+        History.record(count, for: source, at: now, in: &samples)
+        if historyLoaded {
+            do {
+                try History.save(samples, to: historyURL)
+                historyError = nil
+            } catch {
+                historyError = "Couldn’t save hourly history. The chart still shows this session’s readings."
+            }
+        }
+        onStatusChange?()
+    }
+
+    func connect(clientID: String, tenant: String) {
+        guard !connecting else { return }
+        let config: GraphConfiguration
+        do {
+            config = try GraphConfiguration(clientID: clientID, tenant: tenant)
+        } catch {
+            setupError = error.localizedDescription
+            return
+        }
+        connecting = true
+        setupError = nil
+        signInTask = Task {
+            defer {
+                connecting = false
+                deviceCode = nil
+                signInTask = nil
+            }
+            do {
+                let code = try await graph.start(config)
+                try Task.checkCancellation()
+                deviceCode = code
+                let count = try await graph.connect(config, code: code)
+                let previous = graphConfiguration
+                outlookGeneration += 1
+                graphConfiguration = config
+                thunderbirdUsername = nil
+                UserDefaults.standard.removeObject(forKey: "thunderbirdUsername")
+                UserDefaults.standard.set(try JSONEncoder().encode(config), forKey: "outlookGraph")
+                record(count, source: .outlook)
+                if let previous, previous != config {
+                    try await graph.disconnect(previous)
+                }
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { setupError = error.localizedDescription }
+            }
+        }
+    }
+
+    func cancelSignIn() {
+        signInTask?.cancel()
+    }
+
+    func useLocalOutlook(thunderbirdUsername username: String?) {
+        guard !connecting else { return }
+        connecting = true
+        Task {
+            defer { connecting = false }
+            do {
+                if let username {
+                    _ = try await ThunderbirdInbox.count(username: username)
+                }
+                if let config = graphConfiguration {
+                    try await graph.disconnect(config)
+                }
+                setupError = nil
+                outlookGeneration += 1
+                graphConfiguration = nil
+                thunderbirdUsername = username
+                UserDefaults.standard.removeObject(forKey: "outlookGraph")
+                UserDefaults.standard.set(username, forKey: "thunderbirdUsername")
+                readings.removeValue(forKey: .outlook)
+                onStatusChange?()
+                refresh()
+            } catch {
+                setupError = error.localizedDescription
+            }
+        }
+    }
+
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let model = InboxModel()
+    private var item: NSStatusItem!
+    private var popover: NSPopover!
+    private var timer: Timer?
+    private var historyWindow: NSWindow?
+    private var setupWindow: NSWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.target = self
+        item.button?.action = #selector(togglePopover)
+        item.button?.image = NSImage(systemSymbolName: "tray", accessibilityDescription: "Inbox Counts")
+        item.button?.imagePosition = .imageLeading
+
+        popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: InboxPopover(
+            model: model,
+            showHistory: { [weak self] in self?.showHistory() },
+            showSetup: { [weak self] in self?.showSetup() }
+        ))
+        model.onStatusChange = { [weak self] in self?.updateStatus() }
+        updateStatus()
+        model.refresh()
+        let timer = Timer(timeInterval: 5 * 60, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
+        timer.tolerance = 15
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refresh), name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    @objc private func refresh() { model.refresh() }
+
+    private func updateStatus() {
+        let values = InboxSource.allCases.map { source in
+            let reading = model.readings[source]
+            guard let count = reading?.count else { return ("–", "\(source.label) unavailable") }
+            let display = count.formatted()
+            let stale = reading?.error != nil
+            return (stale ? "\(display)*" : display, "\(source.label) \(display)\(stale ? " (last known count)" : "")")
+        }
+        item.button?.title = values.map(\.0).joined(separator: " · ")
+        let description = values.map(\.1).joined(separator: ", ")
+        item.button?.toolTip = description
+        item.button?.setAccessibilityLabel(description)
+    }
+
+    @objc private func togglePopover() {
+        guard let button = item.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+    }
+
+    private func showHistory() {
+        popover.performClose(nil)
+        if historyWindow == nil {
+            historyWindow = makeWindow(title: "Hourly Inbox History", size: NSSize(width: 680, height: 415), root: HistoryView(model: model), resizable: true)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        historyWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func showSetup() {
+        popover.performClose(nil)
+        if setupWindow == nil {
+            setupWindow = makeWindow(title: "Outlook Setup", size: NSSize(width: 480, height: 535), root: OutlookSetupView(model: model), resizable: false)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        setupWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func makeWindow<Content: View>(title: String, size: NSSize, root: Content, resizable: Bool) -> NSWindow {
+        let style: NSWindow.StyleMask = resizable ? [.titled, .closable, .miniaturizable, .resizable] : [.titled, .closable]
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)
+        window.contentViewController = NSHostingController(rootView: root)
+        window.title = title
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }
+}
+
+@main
+struct InboxCountsApp {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
