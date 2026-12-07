@@ -50,10 +50,10 @@ enum LocalInbox {
         case "error:-1712":
             throw CountError("\(source.label) timed out. Try Refresh Now after it finishes syncing.")
         case "no-inbox":
-            throw CountError("Outlook’s default account didn’t expose an inbox. For New Outlook, select Thunderbird or Microsoft Graph in Outlook Setup.")
+            throw CountError("Outlook’s default account didn’t expose an inbox. For New Outlook, select Thunderbird or Microsoft Graph in Work Inbox Setup.")
         default:
             if source == .outlook {
-                throw CountError("Outlook didn’t provide a count. For New Outlook, select Thunderbird or Microsoft Graph in Outlook Setup.")
+                throw CountError("Outlook didn’t provide a count. For New Outlook, select Thunderbird or Microsoft Graph in Work Inbox Setup.")
             }
             throw CountError("Apple Mail couldn’t return the All Inboxes count.")
         }

@@ -11,7 +11,7 @@ Inbox Counts for macOS
    Security → Automation. Choose Refresh Now after changing permissions.
 
 3. Click the tray icon in the menu bar. The first total is Apple Mail's
-   All Inboxes. The second is the work inbox selected under Outlook Setup. Both counts include read and unread messages.
+   All Inboxes. The second is the work inbox selected under Work Inbox Setup. Both counts include read and unread messages.
 
 Outlook
 -------
@@ -28,7 +28,7 @@ port 587, STARTTLS and OAuth2 with the same username.
 https://unlimited.ethz.ch/en/help/mail/manuals-and-documentation/manuals-mailbox/mail-protocol
 
 Sign in using the normal ETH login, open that Inbox in Thunderbird and
-let it sync. In Inbox Counts, open Outlook Setup, enter exactly the
+let it sync. In Inbox Counts, open Work Inbox Setup, enter exactly the
 username shown in Thunderbird → Account Settings → Server Settings,
 and select Use Thunderbird. Keep Thunderbird open so it can sync.
 Inbox Counts reads the number from Thunderbird's local folder cache.
@@ -38,7 +38,7 @@ can lag behind Outlook until Thunderbird syncs and writes its cache.
 Legacy Outlook: Open Outlook and allow Automation access if prompted.
 The app reads the default account's inbox.
 
-New Outlook with Microsoft 365 or Outlook.com: Open Outlook Setup.
+New Outlook with Microsoft 365 or Outlook.com: Open Work Inbox Setup.
 You need an approved Microsoft Entra app registration for this option.
 
   a. In https://entra.microsoft.com/ go to App registrations and open
@@ -48,7 +48,7 @@ You need an approved Microsoft Entra app registration for this option.
   c. Under API permissions, add Microsoft Graph → Delegated permissions
      → Mail.ReadBasic and arrange consent if your organisation requires it.
      Use a public client registration without a client secret.
-  d. Enter the Application (client) ID in Outlook Setup. For a single
+  d. Enter the Application (client) ID in Work Inbox Setup. For a single
      organisation, enter its Directory (tenant) ID. Use “common” for
      a registration that supports both organisational and personal
      Microsoft accounts, or “consumers” for a personal-only registration.
@@ -79,6 +79,14 @@ To show the combined inbox total, enable Show total (dotted line) in Hourly
 History or Settings. The option is saved and off by default. The dotted line
 adds both inboxes for each hour only when both readings are present. Missing
 readings leave a gap in the total.
+
+Inbox names
+-----------
+
+Open Settings → Inbox names to choose display names for the Apple Mail inbox
+and the work inbox. The names are saved and appear in the popover, graph legend,
+color controls, and menu bar tooltip. Leave a field blank to use its original
+name. History and inbox connections are kept when you rename an inbox.
 
 Graph colors
 ------------

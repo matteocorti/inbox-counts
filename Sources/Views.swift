@@ -4,6 +4,7 @@ import SwiftUI
 
 struct InboxPopover: View {
     @ObservedObject var model: InboxModel
+    @ObservedObject var settings: AppSettings
     let showHistory: () -> Void
     let showSetup: () -> Void
     let showSettings: () -> Void
@@ -16,9 +17,9 @@ struct InboxPopover: View {
                 let reading = model.readings[source]
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(source.label)
+                        Text(settings.displayName(for: source)).lineLimit(2)
                         Spacer()
-                        Text(reading?.count?.formatted() ?? "–").monospacedDigit().fontWeight(.semibold)
+                        Text(reading?.count?.formatted() ?? "–").monospacedDigit().fontWeight(.semibold).fixedSize()
                     }
                     if source == .outlook, model.thunderbirdUsername != nil {
                         Text("Synced by Thunderbird").font(.caption).foregroundStyle(.secondary)
@@ -35,7 +36,7 @@ struct InboxPopover: View {
             Divider()
             Button(model.refreshing ? "Refreshing…" : "Refresh Now", action: model.refresh).disabled(model.refreshing)
             Button("Hourly History…", action: showHistory)
-            Button("Outlook Setup…", action: showSetup)
+            Button("Work Inbox Setup…", action: showSetup)
             Button("Settings…", action: showSettings)
             Button("Check for Updates…", action: checkForUpdates)
             Divider()
@@ -76,8 +77,8 @@ struct HistoryView: View {
         let points = History.plot(model.samples, from: start, through: end)
         let totals = settings.showTotal ? History.totals(model.samples, from: start, through: end) : []
         let colors: KeyValuePairs<String, Color> = settings.showTotal
-            ? ["Apple Mail": settings.mailColor, "Outlook": settings.outlookColor, "Total": .primary]
-            : ["Apple Mail": settings.mailColor, "Outlook": settings.outlookColor]
+            ? ["mail": settings.mailColor, "outlook": settings.outlookColor, "total": .primary]
+            : ["mail": settings.mailColor, "outlook": settings.outlookColor]
 
         VStack(alignment: .leading, spacing: 18) {
             Picker("Time range", selection: $options.range) {
@@ -100,12 +101,14 @@ struct HistoryView: View {
                             y: .value("Messages", point.sample.count),
                             series: .value("Sequence", point.segment)
                         )
-                        .foregroundStyle(by: .value("Inbox", point.sample.source.label))
+                        .foregroundStyle(by: .value("Inbox", point.sample.source.rawValue))
+                        .accessibilityLabel(Text(settings.displayName(for: point.sample.source)))
                         PointMark(
                             x: .value("Hour", point.sample.hour),
                             y: .value("Messages", point.sample.count)
                         )
-                        .foregroundStyle(by: .value("Inbox", point.sample.source.label))
+                        .foregroundStyle(by: .value("Inbox", point.sample.source.rawValue))
+                        .accessibilityLabel(Text(settings.displayName(for: point.sample.source)))
                         .symbolSize(range == .day ? 23 : 9)
                     }
                     ForEach(totals) { point in
@@ -114,15 +117,27 @@ struct HistoryView: View {
                             y: .value("Messages", point.count),
                             series: .value("Sequence", "total-\(point.segment.timeIntervalSince1970)")
                         )
-                        .foregroundStyle(by: .value("Inbox", "Total"))
+                        .foregroundStyle(by: .value("Inbox", "total"))
+                        .accessibilityLabel(Text("Total"))
                         .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5]))
                         PointMark(x: .value("Hour", point.hour), y: .value("Messages", point.count))
-                            .foregroundStyle(by: .value("Inbox", "Total"))
+                            .foregroundStyle(by: .value("Inbox", "total"))
+                            .accessibilityLabel(Text("Total"))
                             .symbolSize(range == .day ? 16 : 6)
                     }
                 }
                 .chartXScale(domain: start...end.addingTimeInterval(3600))
                 .chartForegroundStyleScale(colors)
+                .chartLegend(position: .bottom, alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        ForEach(InboxSource.allCases, id: \.self) { source in
+                            legendItem(settings.displayName(for: source), color: settings.color(for: source))
+                        }
+                        if settings.showTotal { legendItem("Total", color: .primary) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
                 .chartYAxisLabel("Messages")
                 .accessibilityLabel("Hourly inbox totals")
                 .frame(maxHeight: .infinity)
@@ -137,6 +152,15 @@ struct HistoryView: View {
         .padding(20)
         .frame(minWidth: 540, minHeight: 340)
     }
+
+    private func legendItem(_ name: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(name).lineLimit(1).truncationMode(.middle).help(name)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
 }
 
 private final class OutlookForm: ObservableObject {
@@ -148,6 +172,7 @@ private final class OutlookForm: ObservableObject {
 
 struct OutlookSetupView: View {
     @ObservedObject var model: InboxModel
+    @ObservedObject var settings: AppSettings
     @StateObject private var form = OutlookForm()
 
     private var source: String {
@@ -158,7 +183,7 @@ struct OutlookSetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Outlook inbox").font(.title2.bold())
+            Text(settings.displayName(for: .outlook)).font(.title2.bold())
             Text("Current source: \(source)").foregroundStyle(.secondary)
             Divider()
             Text("Thunderbird").font(.headline)
@@ -237,39 +262,53 @@ struct SettingsView: View {
     @ObservedObject var updater: AppUpdater
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Inbox refresh").font(.headline)
-            Picker("Refresh automatically", selection: $settings.refreshInterval) {
-                ForEach(AppSettings.intervals, id: \.self) { seconds in
-                    Text(seconds == 0 ? "Manually" : "Every \(seconds / 60) minute\(seconds == 60 ? "" : "s")")
-                        .tag(seconds)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Inbox refresh").font(.headline)
+                Picker("Refresh automatically", selection: $settings.refreshInterval) {
+                    ForEach(AppSettings.intervals, id: \.self) { seconds in
+                        Text(seconds == 0 ? "Manually" : "Every \(seconds / 60) minute\(seconds == 60 ? "" : "s")")
+                            .tag(seconds)
+                    }
                 }
-            }
-            Text("Changes apply immediately. Refresh Now is always available.")
-                .font(.caption).foregroundStyle(.secondary)
-            Divider()
-            Text("Graph colors").font(.headline)
-            ColorPicker("Apple Mail", selection: $settings.mailColor, supportsOpacity: false)
-            ColorPicker("Outlook", selection: $settings.outlookColor, supportsOpacity: false)
-            Toggle("Use graph colors for menu bar numbers", isOn: $settings.colorMenuBarNumbers)
-            Button("Reset Graph Colors", action: settings.resetColors)
-            Toggle("Show total as a dotted line in the graph", isOn: $settings.showTotal)
-            Divider()
-            Text("App updates").font(.headline)
-            Text("Installed version: \(updater.currentVersion)").foregroundStyle(.secondary)
-            Text(updater.status).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button("Check for Updates…", action: updater.check).disabled(updater.busy)
-                if updater.available != nil {
-                    Button("Install and Relaunch…", action: updater.confirmInstall)
-                        .disabled(updater.busy)
+                Text("Changes apply immediately. Refresh Now is always available.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Divider()
+                Text("Inbox names").font(.headline)
+                HStack {
+                    Text("Apple Mail").frame(width: 85, alignment: .leading)
+                    TextField("Apple Mail", text: $settings.mailName)
                 }
-                if updater.busy { ProgressView().controlSize(.small) }
+                HStack {
+                    Text("Work inbox").frame(width: 85, alignment: .leading)
+                    TextField("Outlook", text: $settings.outlookName)
+                }
+                Text("Leave a name blank to use its default. Changes apply immediately.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Divider()
+                Text("Graph colors").font(.headline)
+                ColorPicker(settings.displayName(for: .mail), selection: $settings.mailColor, supportsOpacity: false)
+                ColorPicker(settings.displayName(for: .outlook), selection: $settings.outlookColor, supportsOpacity: false)
+                Toggle("Use graph colors for menu bar numbers", isOn: $settings.colorMenuBarNumbers)
+                Button("Reset Graph Colors", action: settings.resetColors)
+                Toggle("Show total as a dotted line in the graph", isOn: $settings.showTotal)
+                Divider()
+                Text("App updates").font(.headline)
+                Text("Installed version: \(updater.currentVersion)").foregroundStyle(.secondary)
+                Text(updater.status).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Check for Updates…", action: updater.check).disabled(updater.busy)
+                    if updater.available != nil {
+                        Button("Install and Relaunch…", action: updater.confirmInstall)
+                            .disabled(updater.busy)
+                    }
+                    if updater.busy { ProgressView().controlSize(.small) }
+                }
+                Link("View Releases", destination: AppUpdater.releasesURL)
+                Spacer(minLength: 0)
             }
-            Link("View Releases", destination: AppUpdater.releasesURL)
-            Spacer(minLength: 0)
+            .padding(22)
         }
-        .padding(22)
-        .frame(width: 460, height: 580)
+        .frame(width: 460, height: 640)
     }
 }

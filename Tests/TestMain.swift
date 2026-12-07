@@ -112,6 +112,28 @@ struct Tests {
                         [sample(.mail, 0, 1), sample(.mail, 0, 2), sample(.outlook, 0, 3)]] {
             precondition(History.totals(invalid, from: first, through: last).isEmpty)
         }
-        print("Passed release, settings, color, and hourly total tests (complete pairs, gaps, zeros, bounds, duplicates, and overflow).")
+        precondition(settings.displayName(for: .mail) == "Apple Mail")
+        precondition(settings.displayName(for: .outlook) == "Outlook")
+        var nameChanges = 0
+        settings.onAppearanceChange = { nameChanges += 1 }
+        settings.mailName = "  Personal 📬  "
+        settings.outlookName = "Work"
+        precondition(nameChanges == 2)
+        precondition(settings.displayName(for: .mail) == "Personal 📬")
+        let named = AppSettings(defaults: defaults)
+        precondition(named.displayName(for: .mail) == "Personal 📬")
+        precondition(named.displayName(for: .outlook) == "Work")
+        settings.mailName = "Total"
+        settings.outlookName = "Total"
+        precondition(settings.displayName(for: .mail) == settings.displayName(for: .outlook))
+        precondition(InboxSource.mail.rawValue != InboxSource.outlook.rawValue)
+        precondition(InboxSource.mail.rawValue != "total" && InboxSource.outlook.rawValue != "total")
+        settings.mailName = " \n\t "
+        settings.outlookName = ""
+        precondition(settings.displayName(for: .mail) == "Apple Mail")
+        precondition(settings.displayName(for: .outlook) == "Outlook")
+        settings.mailName = "Personal\nInbox"
+        precondition(settings.displayName(for: .mail) == "Personal Inbox")
+        print("Passed release, settings, color, hourly total, and custom inbox name tests.")
     }
 }

@@ -41,7 +41,7 @@ private struct GraphOAuthError: Decodable, LocalizedError {
         switch error {
         case "authorization_declined": "Microsoft sign-in was declined."
         case "expired_token", "code_expired": "The sign-in code expired. Start a new connection."
-        case "invalid_grant", "interaction_required": "Microsoft requires a new sign-in. Open Outlook Setup to reconnect."
+        case "invalid_grant", "interaction_required": "Microsoft requires a new sign-in. Open Work Inbox Setup to reconnect."
         case "invalid_client", "unauthorized_client": "Check the Microsoft Entra app registration and enable public client flows."
         default: "Microsoft sign-in failed (\(error)). Check the app registration or your organisation’s sign-in policy."
         }
@@ -122,7 +122,7 @@ actor OutlookGraph {
             return try await inbox(token)
         } catch let error as GraphHTTPError where error.status == 401 {
             if startVersion == sessionVersion { cached = nil }
-            throw CountError("Microsoft rejected the session. Refresh again or reconnect in Outlook Setup.")
+            throw CountError("Microsoft rejected the session. Refresh again or reconnect in Work Inbox Setup.")
         }
     }
 
@@ -210,7 +210,7 @@ enum Keychain {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(match as CFDictionary, &result)
         guard status == errSecSuccess, let data = result as? Data else {
-            throw CountError("Microsoft sign-in is unavailable in Keychain. Reconnect in Outlook Setup.")
+            throw CountError("Microsoft sign-in is unavailable in Keychain. Reconnect in Work Inbox Setup.")
         }
         return String(decoding: data, as: UTF8.self)
     }

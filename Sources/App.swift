@@ -192,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: InboxPopover(
             model: model,
+            settings: settings,
             showHistory: { [weak self] in self?.showHistory() },
             showSetup: { [weak self] in self?.showSetup() },
             showSettings: { [weak self] in self?.showSettings() },
@@ -225,10 +226,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatus() {
         let values = InboxSource.allCases.map { source in
             let reading = model.readings[source]
-            guard let count = reading?.count else { return ("–", "\(source.label) unavailable") }
+            let name = settings.displayName(for: source)
+            guard let count = reading?.count else { return ("–", "\(name) unavailable") }
             let display = count.formatted()
             let stale = reading?.error != nil
-            return (stale ? "\(display)*" : display, "\(source.label) \(display)\(stale ? " (last known count)" : "")")
+            return (stale ? "\(display)*" : display, "\(name) \(display)\(stale ? " (last known count)" : "")")
         }
         if settings.colorMenuBarNumbers {
             item.button?.attributedTitle = settings.menuBarTitle(values.map(\.0))
@@ -263,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSetup() {
         popover.performClose(nil)
         if setupWindow == nil {
-            setupWindow = makeWindow(title: "Outlook Setup", size: NSSize(width: 480, height: 535), root: OutlookSetupView(model: model), resizable: false)
+            setupWindow = makeWindow(title: "Work Inbox Setup", size: NSSize(width: 480, height: 535), root: OutlookSetupView(model: model, settings: settings), resizable: false)
         }
         NSApp.activate(ignoringOtherApps: true)
         setupWindow?.makeKeyAndOrderFront(nil)
@@ -272,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSettings(checkForUpdates: Bool = false) {
         popover.performClose(nil)
         if settingsWindow == nil {
-            settingsWindow = makeWindow(title: "Settings", size: NSSize(width: 460, height: 580),
+            settingsWindow = makeWindow(title: "Settings", size: NSSize(width: 460, height: 640),
                                         root: SettingsView(settings: settings, updater: updater), resizable: false)
         }
         NSApp.activate(ignoringOtherApps: true)

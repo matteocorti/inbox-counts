@@ -37,6 +37,15 @@ stored outside the app and retained. Use a writable Applications folder;
 translocated apps must be moved and reopened first. Update checks and
 installation happen only when requested.
 
+### Inbox names
+
+In **Settings… → Inbox names**, choose a display name for the Apple Mail inbox
+and the work inbox, for example **Personal** and **Work**. Names are saved and
+update the popover, graph legend, color controls, and menu bar tooltip immediately.
+Leave a name blank to restore its original label. Renaming keeps the existing
+history, colors, and inbox connections. Matching names remain separate graph
+series, including names that match the total line.
+
 ### Graph and menu bar colors
 
 In **Settings… → Graph colors**, choose a color for Apple Mail and Outlook.

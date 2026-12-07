@@ -10,6 +10,12 @@ final class AppSettings: ObservableObject {
             onRefreshIntervalChange?()
         }
     }
+    @Published var mailName: String {
+        didSet { defaults.set(mailName, forKey: "mailName"); onAppearanceChange?() }
+    }
+    @Published var outlookName: String {
+        didSet { defaults.set(outlookName, forKey: "outlookName"); onAppearanceChange?() }
+    }
     @Published var mailColor: Color {
         didSet { saveColor(mailColor, key: "mailColor"); onAppearanceChange?() }
     }
@@ -31,12 +37,21 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        mailName = defaults.string(forKey: "mailName") ?? ""
+        outlookName = defaults.string(forKey: "outlookName") ?? ""
         mailColor = Self.loadColor(defaults, key: "mailColor", fallback: .indigo)
         outlookColor = Self.loadColor(defaults, key: "outlookColor", fallback: .teal)
         colorMenuBarNumbers = defaults.bool(forKey: "colorMenuBarNumbers")
         showTotal = defaults.bool(forKey: "showTotal")
         let saved = defaults.object(forKey: "refreshInterval") as? Int ?? 300
         refreshInterval = Self.intervals.contains(saved) ? saved : 300
+    }
+
+    func displayName(for source: InboxSource) -> String {
+        let raw = source == .mail ? mailName : outlookName
+        let name = raw.components(separatedBy: .controlCharacters).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? source.label : name
     }
 
     func color(for source: InboxSource) -> Color {
