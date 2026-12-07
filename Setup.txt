@@ -75,6 +75,14 @@ An asterisk in the menu bar marks a last-known count after a refresh fails.
 The local history contains timestamps and numeric counts. It is saved at
 ~/Library/Application Support/Inbox Counts/history.json.
 
+Graph colors
+------------
+
+Open Settings and choose a graph color for each inbox. The chart updates
+immediately. Enable Use graph colors for menu bar numbers to use the same
+colors for the corresponding counts. This option is off by default. Color
+choices are saved; Reset Graph Colors restores indigo and teal.
+
 App updates
 -----------
 

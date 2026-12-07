@@ -37,6 +37,15 @@ stored outside the app and retained. Use a writable Applications folder;
 translocated apps must be moved and reopened first. Update checks and
 installation happen only when requested.
 
+### Graph and menu bar colors
+
+In **Settings… → Graph colors**, choose a color for Apple Mail and Outlook.
+The chart lines, points, and legend update immediately. Enable **Use graph
+colors for menu bar numbers** to tint each count with its inbox's graph color.
+This option is off by default; the separator and unavailable counts keep the
+system text color. Colors and the menu bar option are saved between launches.
+Use **Reset Graph Colors** to restore indigo and teal.
+
 ### Publishing a release
 
 1. Set `CFBundleShortVersionString` and increment `CFBundleVersion` in `Info.plist`.

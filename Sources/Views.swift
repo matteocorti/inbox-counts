@@ -66,6 +66,7 @@ private final class HistoryOptions: ObservableObject {
 
 struct HistoryView: View {
     @ObservedObject var model: InboxModel
+    @ObservedObject var settings: AppSettings
     @StateObject private var options = HistoryOptions()
 
     var body: some View {
@@ -102,7 +103,7 @@ struct HistoryView: View {
                     .symbolSize(range == .day ? 23 : 9)
                 }
                 .chartXScale(domain: start...end.addingTimeInterval(3600))
-                .chartForegroundStyleScale(["Apple Mail": Color.indigo, "Outlook": Color.teal])
+                .chartForegroundStyleScale(["Apple Mail": settings.mailColor, "Outlook": settings.outlookColor])
                 .chartYAxisLabel("Messages")
                 .accessibilityLabel("Hourly inbox totals")
                 .frame(maxHeight: .infinity)
@@ -226,6 +227,12 @@ struct SettingsView: View {
             Text("Changes apply immediately. Refresh Now is always available.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
+            Text("Graph colors").font(.headline)
+            ColorPicker("Apple Mail", selection: $settings.mailColor, supportsOpacity: false)
+            ColorPicker("Outlook", selection: $settings.outlookColor, supportsOpacity: false)
+            Toggle("Use graph colors for menu bar numbers", isOn: $settings.colorMenuBarNumbers)
+            Button("Reset Graph Colors", action: settings.resetColors)
+            Divider()
             Text("App updates").font(.headline)
             Text("Installed version: \(updater.currentVersion)").foregroundStyle(.secondary)
             Text(updater.status).fixedSize(horizontal: false, vertical: true)
@@ -241,6 +248,6 @@ struct SettingsView: View {
             Spacer(minLength: 0)
         }
         .padding(22)
-        .frame(width: 460, height: 420)
+        .frame(width: 460, height: 580)
     }
 }

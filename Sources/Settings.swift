@@ -10,13 +10,65 @@ final class AppSettings: ObservableObject {
             onRefreshIntervalChange?()
         }
     }
+    @Published var mailColor: Color {
+        didSet { saveColor(mailColor, key: "mailColor"); onAppearanceChange?() }
+    }
+    @Published var outlookColor: Color {
+        didSet { saveColor(outlookColor, key: "outlookColor"); onAppearanceChange?() }
+    }
+    @Published var colorMenuBarNumbers: Bool {
+        didSet {
+            defaults.set(colorMenuBarNumbers, forKey: "colorMenuBarNumbers")
+            onAppearanceChange?()
+        }
+    }
+    var onAppearanceChange: (() -> Void)?
     var onRefreshIntervalChange: (() -> Void)?
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        mailColor = Self.loadColor(defaults, key: "mailColor", fallback: .indigo)
+        outlookColor = Self.loadColor(defaults, key: "outlookColor", fallback: .teal)
+        colorMenuBarNumbers = defaults.bool(forKey: "colorMenuBarNumbers")
         let saved = defaults.object(forKey: "refreshInterval") as? Int ?? 300
         refreshInterval = Self.intervals.contains(saved) ? saved : 300
     }
-}
 
+    func color(for source: InboxSource) -> Color {
+        source == .mail ? mailColor : outlookColor
+    }
+
+    func resetColors() {
+        mailColor = .indigo
+        outlookColor = .teal
+    }
+
+    /// Keep the separator and unavailable values in the system text color.
+    func menuBarTitle(_ values: [String]) -> NSAttributedString {
+        let title = NSMutableAttributedString()
+        for (index, source) in InboxSource.allCases.enumerated() {
+            if index > 0 {
+                title.append(NSAttributedString(string: " · ", attributes: [.foregroundColor: NSColor.labelColor]))
+            }
+            let value = values[index]
+            let tint = colorMenuBarNumbers && value != "–" ? NSColor(color(for: source)) : NSColor.labelColor
+            title.append(NSAttributedString(string: value, attributes: [.foregroundColor: tint]))
+        }
+        return title
+    }
+
+    private func saveColor(_ color: Color, key: String) {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
+        // Wide-gamut picker colors can extend beyond the sRGB component range.
+        let components = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent]
+            .map { min(1, max(0, Double($0))) }
+        defaults.set(components, forKey: key)
+    }
+
+    private static func loadColor(_ defaults: UserDefaults, key: String, fallback: Color) -> Color {
+        guard let components = defaults.array(forKey: key) as? [Double], components.count == 3,
+              components.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else { return fallback }
+        return Color(.sRGB, red: components[0], green: components[1], blue: components[2], opacity: 1)
+    }
+}

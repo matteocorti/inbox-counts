@@ -198,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             checkForUpdates: { [weak self] in self?.showSettings(checkForUpdates: true) }
         ))
         model.onStatusChange = { [weak self] in self?.updateStatus() }
+        settings.onAppearanceChange = { [weak self] in self?.updateStatus() }
         updateStatus()
         model.refresh()
         settings.onRefreshIntervalChange = { [weak self] in self?.scheduleRefresh() }
@@ -229,7 +230,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let stale = reading?.error != nil
             return (stale ? "\(display)*" : display, "\(source.label) \(display)\(stale ? " (last known count)" : "")")
         }
-        item.button?.title = values.map(\.0).joined(separator: " · ")
+        if settings.colorMenuBarNumbers {
+            item.button?.attributedTitle = settings.menuBarTitle(values.map(\.0))
+        } else {
+            // Restore native appearance when coloring is switched off.
+            item.button?.attributedTitle = NSAttributedString(string: "")
+            item.button?.title = values.map(\.0).joined(separator: " · ")
+        }
         let description = values.map(\.1).joined(separator: ", ")
         item.button?.toolTip = description
         item.button?.setAccessibilityLabel(description)
@@ -247,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showHistory() {
         popover.performClose(nil)
         if historyWindow == nil {
-            historyWindow = makeWindow(title: "Hourly Inbox History", size: NSSize(width: 680, height: 415), root: HistoryView(model: model), resizable: true)
+            historyWindow = makeWindow(title: "Hourly Inbox History", size: NSSize(width: 680, height: 415), root: HistoryView(model: model, settings: settings), resizable: true)
         }
         NSApp.activate(ignoringOtherApps: true)
         historyWindow?.makeKeyAndOrderFront(nil)
@@ -265,7 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSettings(checkForUpdates: Bool = false) {
         popover.performClose(nil)
         if settingsWindow == nil {
-            settingsWindow = makeWindow(title: "Settings", size: NSSize(width: 460, height: 420),
+            settingsWindow = makeWindow(title: "Settings", size: NSSize(width: 460, height: 580),
                                         root: SettingsView(settings: settings, updater: updater), resizable: false)
         }
         NSApp.activate(ignoringOtherApps: true)
