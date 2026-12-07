@@ -78,6 +78,6 @@ Source
 ------
 
 The Source folder contains the Swift and AppleScript code. To rebuild
-with Xcode command-line tools, run ./build.sh from that folder on a Mac.
+with Xcode command-line tools, run bash build.sh from that folder on a Mac.
 Building the Legacy Outlook script requires Microsoft Outlook installed
 in Applications.

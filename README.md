@@ -7,7 +7,7 @@ Inbox Counts is a macOS menu bar app that shows the total number of read and unr
 The app requires macOS 13 or later. On a Mac with Xcode command-line tools and Microsoft Outlook installed in Applications, run:
 
 ```sh
-./build.sh
+bash build.sh
 open "build/Inbox Counts.app"
 ```
 
