@@ -8,6 +8,10 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$project_dir/build"
 cp "$project_dir/Info.plist" "$app/Contents/Info.plist"
 cp "$project_dir/Scripts/InstallUpdate.sh" "$app/Contents/Resources/InstallUpdate.sh"
 
+/usr/bin/swift -module-cache-path "$project_dir/build/module-cache/icon" \
+    "$project_dir/Scripts/make-icon.swift" "$project_dir/build/AppIcon.iconset" \
+    "$app/Contents/Resources/AppIcon.icns"
+
 for script in Mail Outlook; do
     /usr/bin/osacompile -o "$app/Contents/Resources/$script.scpt" "$project_dir/Scripts/$script.applescript"
 done

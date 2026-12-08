@@ -68,7 +68,8 @@ Click the menu bar icon or counts to see the graph. Use More → Open Graph in
 Window for a separate, resizable chart. Refresh Now is in the popover header;
 expand Inbox details to see the current readings and any errors. Settings,
 Work Inbox Setup, Check for Updates, and Quit are available under More. The
-popover stays within the active display; scroll inside it for expanded details.
+popover stays within the active display. Opening Inbox details automatically
+scrolls the readings into view while the header actions stay visible.
 
 The app refreshes at launch and when you choose Refresh Now. In Settings,
 choose an automatic refresh interval from 1 to 60 minutes (five minutes by

@@ -11,7 +11,7 @@ bash build.sh
 open "build/Inbox Counts.app"
 ```
 
-The build produces a locally signed universal app for Apple silicon and Intel. See [Setup.txt](Setup.txt) for setup and first-launch instructions.
+The build generates the macOS app icon from `Scripts/make-icon.swift` and produces a locally signed universal app for Apple silicon and Intel. See [Setup.txt](Setup.txt) for setup and first-launch instructions.
 
 ## Work inbox
 
@@ -30,7 +30,8 @@ Use **More** for **Open Graph in Window…**, **Settings…**, **Work Inbox Setu
 **Check for Updates…**, and **Quit Inbox Counts**. Click outside the popover or
 click the menu bar icon again to close it. The popover is sized and positioned
 within the active display’s visible area; expanding details scrolls inside the
-same viewport.
+same viewport. Opening **Inbox details** automatically reveals both readings;
+the header actions remain pinned above the scroll area.
 
 ## Refresh and updates
 
