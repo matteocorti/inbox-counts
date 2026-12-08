@@ -190,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         popover = NSPopover()
         popover.behavior = .transient
+        popover.animates = false
         popover.contentViewController = NSHostingController(rootView: InboxPopover(
             model: model,
             settings: settings,

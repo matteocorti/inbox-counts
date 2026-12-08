@@ -19,11 +19,20 @@ The build produces a locally signed universal app for Apple silicon and Intel. S
 - **Legacy Outlook** reads the default inbox through macOS Automation.
 - **Microsoft Graph** reads the signed-in Microsoft 365 or Outlook.com inbox and requires an approved app registration with delegated `Mail.ReadBasic` permission.
 
-Open **Hourly History** from the tray icon. While Inbox Counts is running, it checks at the interval selected in **Settings…** (five minutes by default) and keeps the latest successful reading for each inbox each hour. The history file stores timestamps and counts locally.
+Click the tray icon to see **Hourly History** immediately. While Inbox Counts is running, it checks at the interval selected in **Settings…** (five minutes by default) and keeps the latest successful reading for each inbox each hour. The history file stores timestamps and counts locally.
+
+## Menu bar graph
+
+Click the menu bar icon or counts to open the graph directly. Choose a time
+range or toggle the dotted total in the popover. **Refresh Now** is in the header;
+**Inbox details** expands to show current counts, update times, and errors.
+Use **More** for **Open Graph in Window…**, **Settings…**, **Work Inbox Setup…**,
+**Check for Updates…**, and **Quit Inbox Counts**. Click outside the popover or
+click the menu bar icon again to close it.
 
 ## Refresh and updates
 
-Open **Settings…** from the tray icon to choose manual refresh or an interval
+Open **More → Settings…** from the tray icon to choose manual refresh or an interval
 of 1, 2, 5, 10, 15, 30, or 60 minutes. The selection is saved and applies
 immediately. The app also refreshes at launch and, when automatic refresh is
 enabled, when the Mac wakes. **Refresh Now** works at any interval.
