@@ -134,6 +134,23 @@ struct Tests {
         precondition(settings.displayName(for: .outlook) == "Outlook")
         settings.mailName = "Personal\nInbox"
         precondition(settings.displayName(for: .mail) == "Personal Inbox")
-        print("Passed release, settings, color, hourly total, and custom inbox name tests.")
+        // A fixed viewport fits each display; detail expansion cannot grow it.
+        for screen in [CGRect(x: 0, y: 0, width: 1440, height: 875),
+                       CGRect(x: -1280, y: 100, width: 1280, height: 650),
+                       CGRect(x: 1440, y: -900, width: 800, height: 500)] {
+            let size = PopoverLayout.contentSize(in: screen)
+            precondition(size.width <= screen.width - 32 && size.height <= screen.height - 32)
+            for origin in [CGPoint(x: screen.maxX, y: screen.maxY),
+                           CGPoint(x: screen.minX - 500, y: screen.minY - 500)] {
+                let frame = CGRect(origin: origin, size: size)
+                let constrained = PopoverLayout.constrainedFrame(frame, within: screen)
+                precondition(screen.insetBy(dx: 8, dy: 8).contains(constrained))
+                precondition(constrained.size == size)
+                precondition(PopoverLayout.constrainedFrame(constrained, within: screen) == constrained)
+            }
+            let oversized = CGRect(x: screen.minX, y: screen.minY, width: 2000, height: 2000)
+            precondition(screen.contains(PopoverLayout.constrainedFrame(oversized, within: screen)))
+        }
+        print("Passed existing feature tests and popover bounds tests for small, offset, and multiple displays.")
     }
 }

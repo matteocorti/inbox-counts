@@ -4,7 +4,7 @@ project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$project_dir/build/tests"
 /usr/bin/swiftc -swift-version 5 -module-cache-path "$project_dir/build/module-cache/tests" \
     "$project_dir/Sources/Counts.swift" "$project_dir/Sources/Release.swift" \
-    "$project_dir/Sources/Settings.swift" "$project_dir/Tests/TestMain.swift" \
+    "$project_dir/Sources/Settings.swift" "$project_dir/Sources/PopoverLayout.swift" "$project_dir/Tests/TestMain.swift" \
     -o "$project_dir/build/tests/InboxCountsTests"
 "$project_dir/build/tests/InboxCountsTests"
 python3 "$project_dir/Tests/installer.py"

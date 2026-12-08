@@ -14,67 +14,70 @@ struct InboxPopover: View {
     let showSetup: () -> Void
     let showSettings: () -> Void
     let checkForUpdates: () -> Void
+    var size = CGSize(width: 640, height: 490)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Inbox Counts").font(.headline)
-                Spacer()
-                Button(model.refreshing ? "Refreshing…" : "Refresh Now", action: model.refresh)
-                    .disabled(model.refreshing)
-                Menu("More") {
-                    Button("Open Graph in Window…", action: showHistory)
-                    Divider()
-                    Button("Work Inbox Setup…", action: showSetup)
-                    Button("Settings…", action: showSettings)
-                    Button("Check for Updates…", action: checkForUpdates)
-                    Divider()
-                    Button("Quit Inbox Counts") { NSApp.terminate(nil) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Inbox Counts").font(.headline)
+                    Spacer()
+                    Button(model.refreshing ? "Refreshing…" : "Refresh Now", action: model.refresh)
+                        .disabled(model.refreshing)
+                    Menu("More") {
+                        Button("Open Graph in Window…", action: showHistory)
+                        Divider()
+                        Button("Work Inbox Setup…", action: showSetup)
+                        Button("Settings…", action: showSettings)
+                        Button("Check for Updates…", action: checkForUpdates)
+                        Divider()
+                        Button("Quit Inbox Counts") { NSApp.terminate(nil) }
+                    }
+                    .fixedSize()
+                    .help("Open the graph in a window, configure inboxes, or manage the app")
                 }
-                .fixedSize()
-                .help("Open the graph in a window, configure inboxes, or manage the app")
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
 
-            HistoryView(model: model, settings: settings)
-                .frame(height: 390)
+                HistoryView(model: model, settings: settings, minimumWidth: min(540, size.width))
+                    .frame(height: 390)
 
-            Divider()
-            DisclosureGroup("Inbox details", isExpanded: $options.showDetails) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 13) {
-                        ForEach(InboxSource.allCases, id: \.self) { source in
-                            let reading = model.readings[source]
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(settings.displayName(for: source)).lineLimit(2)
-                                    Spacer()
-                                    Text(reading?.count?.formatted() ?? "–")
-                                        .monospacedDigit().fontWeight(.semibold).fixedSize()
-                                }
-                                if source == .outlook, model.thunderbirdUsername != nil {
-                                    Text("Synced by Thunderbird").font(.caption).foregroundStyle(.secondary)
-                                }
-                                if let date = reading?.updated {
-                                    Text("Updated \(date.formatted(date: .abbreviated, time: .shortened))")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                if let error = reading?.error {
-                                    Text(error).font(.caption).foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
+                Divider()
+                DisclosureGroup("Inbox details", isExpanded: $options.showDetails) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 13) {
+                            ForEach(InboxSource.allCases, id: \.self) { source in
+                                let reading = model.readings[source]
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(settings.displayName(for: source)).lineLimit(2)
+                                        Spacer()
+                                        Text(reading?.count?.formatted() ?? "–")
+                                            .monospacedDigit().fontWeight(.semibold).fixedSize()
+                                    }
+                                    if source == .outlook, model.thunderbirdUsername != nil {
+                                        Text("Synced by Thunderbird").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if let date = reading?.updated {
+                                        Text("Updated \(date.formatted(date: .abbreviated, time: .shortened))")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if let error = reading?.error {
+                                        Text(error).font(.caption).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 8)
+                    .frame(height: 140)
                 }
-                .frame(height: 140)
+                .padding(16)
             }
-            .padding(16)
         }
-        .frame(width: 640)
+        .frame(width: size.width, height: size.height)
     }
 }
 
@@ -99,6 +102,7 @@ struct HistoryView: View {
     @ObservedObject var model: InboxModel
     @ObservedObject var settings: AppSettings
     @StateObject private var options = HistoryOptions()
+    var minimumWidth: CGFloat = 540
 
     var body: some View {
         let range = options.range
@@ -180,7 +184,7 @@ struct HistoryView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
-        .frame(minWidth: 540, minHeight: 340)
+        .frame(minWidth: minimumWidth, minHeight: 340)
     }
 
     private func legendItem(_ name: String, color: Color) -> some View {

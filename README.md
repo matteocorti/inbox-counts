@@ -28,7 +28,9 @@ range or toggle the dotted total in the popover. **Refresh Now** is in the heade
 **Inbox details** expands to show current counts, update times, and errors.
 Use **More** for **Open Graph in Window…**, **Settings…**, **Work Inbox Setup…**,
 **Check for Updates…**, and **Quit Inbox Counts**. Click outside the popover or
-click the menu bar icon again to close it.
+click the menu bar icon again to close it. The popover is sized and positioned
+within the active display’s visible area; expanding details scrolls inside the
+same viewport.
 
 ## Refresh and updates
 

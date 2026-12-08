@@ -176,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updater = AppUpdater()
     private var item: NSStatusItem!
     private var popover: NSPopover!
+    private var popoverController: NSHostingController<InboxPopover>!
     private var timer: Timer?
     private var historyWindow: NSWindow?
     private var setupWindow: NSWindow?
@@ -191,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover = NSPopover()
         popover.behavior = .transient
         popover.animates = false
-        popover.contentViewController = NSHostingController(rootView: InboxPopover(
+        popoverController = NSHostingController(rootView: InboxPopover(
             model: model,
             settings: settings,
             showHistory: { [weak self] in self?.showHistory() },
@@ -199,6 +200,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showSettings: { [weak self] in self?.showSettings() },
             checkForUpdates: { [weak self] in self?.showSettings(checkForUpdates: true) }
         ))
+        // Keep SwiftUI content changes from growing or repositioning the popover.
+        popoverController.sizingOptions = []
+        popover.contentViewController = popoverController
         model.onStatusChange = { [weak self] in self?.updateStatus() }
         settings.onAppearanceChange = { [weak self] in self?.updateStatus() }
         updateStatus()
@@ -250,7 +254,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            let screen = button.window?.screen ?? NSScreen.main
+            let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1024, height: 768)
+            let size = PopoverLayout.contentSize(in: visibleFrame)
+            popoverController.rootView.size = size
+            popoverController.view.setFrameSize(size)
+            popover.contentSize = size
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            // Constrain the actual window as well as the preferred anchoring edge.
+            if let window = popoverController.view.window {
+                window.setFrame(PopoverLayout.constrainedFrame(window.frame, within: visibleFrame), display: true)
+            }
         }
     }
 
