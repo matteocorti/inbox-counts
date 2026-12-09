@@ -1,6 +1,6 @@
 # Inbox Counts
 
-Inbox Counts is a macOS menu bar app that shows the total number of read and unread messages in Apple Mail's All Inboxes and in a separate work inbox. Its hourly chart covers the last 24 hours, 7 days, 30 days, or 90 days.
+Inbox Counts is a macOS menu bar app that shows the total number of read and unread messages in Apple Mail's All Inboxes and in a separate work inbox. Apple Mail counts include read and unread messages and exclude messages marked deleted. Its hourly chart covers the last 24 hours, 7 days, 30 days, or 90 days.
 
 ## Build and run
 
@@ -98,3 +98,11 @@ Run `bash Scripts/test.sh` on macOS. It covers numeric version ordering, release
 selection and validation, refresh preference persistence, installer replacement,
 and rollback after replacement or relaunch failure. Build both supported
 architectures with `bash build.sh`.
+
+### Comparing Apple Mail counts
+
+Inbox Counts reads the unfiltered **All Inboxes** total, excluding messages
+marked deleted. It does not apply Mail's current search or message-list filters.
+Compare after **Refresh Now** with Mail showing All Inboxes and no active
+search or filter. Historical samples retain their original values; the corrected
+counting rule applies to new readings.
