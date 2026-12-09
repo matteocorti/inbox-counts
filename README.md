@@ -102,7 +102,8 @@ architectures with `bash build.sh`.
 ### Comparing Apple Mail counts
 
 Inbox Counts reads the unfiltered **All Inboxes** total, excluding messages
-marked deleted. It does not apply Mail's current search or message-list filters.
+marked deleted and counting duplicate copies with the same Message-ID only once.
+Messages without a Message-ID are counted individually. It does not apply Mail's current search or message-list filters.
 Compare after **Refresh Now** with Mail showing All Inboxes and no active
 search or filter. Historical samples retain their original values; the corrected
 counting rule applies to new readings.

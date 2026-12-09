@@ -12,7 +12,7 @@ Inbox Counts for macOS
 
 3. Click the tray icon in the menu bar to open the graph directly. The first total is Apple Mail's
    All Inboxes. The second is the work inbox selected under Work Inbox Setup. Both counts include read and unread messages. Apple Mail messages marked
-   deleted are excluded. Compare against All Inboxes without a search or filter.
+   deleted are excluded; duplicate copies with the same Message-ID count once. Compare against All Inboxes without a search or filter.
 
 Outlook
 -------
