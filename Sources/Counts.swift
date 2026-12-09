@@ -91,12 +91,6 @@ enum History {
         try JSONEncoder().encode(samples).write(to: url, options: .atomic)
     }
 
-    struct PlotPoint: Identifiable {
-        let sample: InboxSample
-        let segment: String
-        var id: String { sample.id }
-    }
-
     struct TotalPoint: Identifiable {
         let hour: Date
         let count: Int
@@ -126,17 +120,7 @@ enum History {
         }
     }
 
-    static func plot(_ samples: [InboxSample], from start: Date, through end: Date) -> [PlotPoint] {
-        InboxSource.allCases.flatMap { source in
-            let relevant = samples.filter { $0.source == source && (start...end).contains($0.hour) }
-                .sorted { $0.hour < $1.hour }
-            var segmentStart = start
-            var previous: Date?
-            return relevant.map { sample in
-                if previous != sample.hour.addingTimeInterval(-3600) { segmentStart = sample.hour }
-                previous = sample.hour
-                return PlotPoint(sample: sample, segment: "\(source.rawValue)-\(segmentStart.timeIntervalSince1970)")
-            }
-        }
+    static func plot(_ samples: [InboxSample], from start: Date, through end: Date) -> [InboxSample] {
+        samples.filter { (start...end).contains($0.hour) }.sorted { $0.hour < $1.hour }
     }
 }

@@ -144,20 +144,20 @@ struct HistoryView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Chart {
-                    ForEach(points) { point in
+                    ForEach(points) { sample in
                         LineMark(
-                            x: .value("Hour", point.sample.hour),
-                            y: .value("Messages", point.sample.count),
-                            series: .value("Sequence", point.segment)
+                            x: .value("Hour", sample.hour),
+                            y: .value("Messages", sample.count),
+                            series: .value("Sequence", sample.source.rawValue)
                         )
-                        .foregroundStyle(by: .value("Inbox", point.sample.source.rawValue))
-                        .accessibilityLabel(Text(settings.displayName(for: point.sample.source)))
+                        .foregroundStyle(by: .value("Inbox", sample.source.rawValue))
+                        .accessibilityLabel(Text(settings.displayName(for: sample.source)))
                         PointMark(
-                            x: .value("Hour", point.sample.hour),
-                            y: .value("Messages", point.sample.count)
+                            x: .value("Hour", sample.hour),
+                            y: .value("Messages", sample.count)
                         )
-                        .foregroundStyle(by: .value("Inbox", point.sample.source.rawValue))
-                        .accessibilityLabel(Text(settings.displayName(for: point.sample.source)))
+                        .foregroundStyle(by: .value("Inbox", sample.source.rawValue))
+                        .accessibilityLabel(Text(settings.displayName(for: sample.source)))
                         .symbolSize(range == .day ? 23 : 9)
                     }
                     ForEach(totals) { point in
@@ -192,8 +192,8 @@ struct HistoryView: View {
                 .frame(maxHeight: .infinity)
             }
             Text(model.historyError ?? (settings.showTotal
-                ? "Each point uses the last successful reading in its hour. The dotted total adds both inboxes only for hours with both readings. Gaps show missing readings."
-                : "Each point uses the last successful reading in its hour. Gaps show missing readings."))
+                ? "Dots show the last successful reading in each hour. Solid lines connect available readings. The dotted total has gaps where either inbox is missing a reading."
+                : "Dots show the last successful reading in each hour. Lines connect available readings."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
