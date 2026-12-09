@@ -74,7 +74,20 @@ option in Settings, to show the combined Apple Mail and work inbox total.
 The choice is saved and is off by default. The dotted line uses the system
 foreground color and sums the last successful reading for each inbox in each
 hour. A total is shown only when both inboxes have a reading for that hour;
-missing hours leave gaps rather than displaying a partial total.
+the dotted line connects the available totals across missing hours.
+
+### Sync settings across Macs
+
+Inbox Counts automatically syncs settings on Macs using iCloud Drive with the
+same Apple Account. It uses the `Inbox Counts Settings` folder in iCloud Drive.
+Existing iCloud settings take precedence when a Mac joins. Manage the
+preference in **Settings → iCloud settings sync**. Changes are shared while
+Inbox Counts is running.
+
+Sync covers the refresh interval, names, colors, menu bar tint, total line
+toggle, chart time range, and work inbox configuration. Sign in to Microsoft
+Graph on each Mac if you use it. Thunderbird must be set up on each Mac with
+the same IMAP username. Inbox history stays on the Mac that recorded it.
 
 ### Publishing a release
 

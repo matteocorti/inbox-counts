@@ -88,6 +88,52 @@ struct Tests {
         precondition(AppSettings(defaults: defaults).showTotal)
         settings.showTotal = false
         precondition(!AppSettings(defaults: defaults).showTotal)
+        let sharedFolder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: sharedFolder) }
+        let secondSuite = suite + "-second"
+        let secondDefaults = UserDefaults(suiteName: secondSuite)!
+        defer { secondDefaults.removePersistentDomain(forName: secondSuite) }
+        let second = AppSettings(defaults: secondDefaults)
+        settings.mailName = "Home"
+        settings.outlookName = "Work"
+        settings.mailColor = .red
+        settings.outlookColor = .green
+        settings.refreshInterval = 60
+        settings.showTotal = true
+        settings.colorMenuBarNumbers = true
+        settings.historyRange = .week
+        settings.setWorkInbox(["username": "shared@example.invalid"])
+        settings.syncUsingICloudByDefault(drive: sharedFolder)
+        precondition(settings.syncFolder == nil)
+        try! FileManager.default.createDirectory(at: sharedFolder, withIntermediateDirectories: true)
+        settings.syncUsingICloudByDefault(drive: sharedFolder)
+        precondition(settings.syncFolder != nil)
+        second.mailName = "Old local name"
+        second.syncUsingICloudByDefault(drive: sharedFolder)
+        precondition(second.mailName == "Home" && second.outlookName == "Work")
+        precondition(second.refreshInterval == 60 && second.historyRange == .week)
+        precondition(second.showTotal && second.colorMenuBarNumbers)
+        precondition(rgb(second.mailColor).redComponent > 0.75 && rgb(second.outlookColor).greenComponent > 0.75)
+        precondition(second.workInbox == ["username": "shared@example.invalid"])
+        settings.showTotal = false
+        second.refreshInterval = 600
+        second.setWorkInbox([:])
+        settings.sync()
+        second.sync()
+        settings.sync(skipWorkInbox: true)
+        second.sync()
+        precondition(settings.workInbox == ["username": "shared@example.invalid"])
+        settings.sync()
+        precondition(!second.showTotal && settings.refreshInterval == 600 && settings.workInbox == [:])
+        second.disableSync()
+        settings.mailName = "New name"
+        settings.sync()
+        let reopened = AppSettings(defaults: secondDefaults)
+        reopened.syncUsingICloudByDefault(drive: sharedFolder)
+        precondition(reopened.syncFolder == nil && reopened.mailName == "Home")
+        settings.disableSync()
+        settings.mailName = ""
+        settings.outlookName = ""
         let first = History.hour(of: Date(timeIntervalSince1970: 1_700_000_000))
         func sample(_ source: InboxSource, _ hour: Int, _ count: Int) -> InboxSample {
             InboxSample(source: source, hour: first.addingTimeInterval(Double(hour) * 3600), count: count)
@@ -101,9 +147,6 @@ struct Tests {
         let totals = History.totals(samples, from: first, through: last)
         precondition(totals.map(\.count) == [30, 0, 5, 10])
         precondition(totals.map(\.hour) == [0, 1, 3, 4].map { first.addingTimeInterval(Double($0) * 3600) })
-        precondition(totals[0].segment == totals[1].segment)
-        precondition(totals[2].segment == totals[3].segment)
-        precondition(totals[0].segment != totals[2].segment)
         precondition(History.totals([], from: first, through: last).isEmpty)
         precondition(History.totals([sample(.mail, 0, 10)], from: first, through: last).isEmpty)
         for invalid in [[sample(.mail, 0, Int.max), sample(.outlook, 0, 1)],

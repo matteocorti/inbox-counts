@@ -20,26 +20,54 @@ final class InboxModel: ObservableObject {
     @Published private(set) var setupError: String?
 
     private let historyURL: URL
+    private let settings: AppSettings
     private let graph = OutlookGraph()
     private var signInTask: Task<Void, Never>?
     private var historyLoaded = false
     private var outlookGeneration = 0
     var onStatusChange: (() -> Void)?
 
-    init() {
+    init(settings: AppSettings) {
+        self.settings = settings
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         historyURL = support.appendingPathComponent("Inbox Counts/history.json")
-        if let data = UserDefaults.standard.data(forKey: "outlookGraph"),
-           let configuration = try? JSONDecoder().decode(GraphConfiguration.self, from: data) {
-            graphConfiguration = try? GraphConfiguration(clientID: configuration.clientID, tenant: configuration.tenant)
+        if settings.workInbox == nil {
+            if let data = UserDefaults.standard.data(forKey: "outlookGraph"),
+               let configuration = try? JSONDecoder().decode(GraphConfiguration.self, from: data),
+               let config = try? GraphConfiguration(clientID: configuration.clientID, tenant: configuration.tenant) {
+                settings.setWorkInbox(["clientID": config.clientID, "tenant": config.tenant])
+            } else if let username = UserDefaults.standard.string(forKey: "thunderbirdUsername") {
+                settings.setWorkInbox(["username": username])
+            } else {
+                settings.setWorkInbox([:])
+            }
         }
-        thunderbirdUsername = UserDefaults.standard.string(forKey: "thunderbirdUsername")
+        loadWorkInbox()
+        settings.onWorkInboxChange = { [weak self] in self?.applyWorkInbox() }
         do {
             samples = try History.load(from: historyURL)
             historyLoaded = true
         } catch {
             historyError = "Couldn’t open the saved history. New readings are available for this session."
         }
+    }
+
+    private func loadWorkInbox() {
+        let workInbox = settings.workInbox ?? [:]
+        if let clientID = workInbox["clientID"], let tenant = workInbox["tenant"] {
+            graphConfiguration = try? GraphConfiguration(clientID: clientID, tenant: tenant)
+        } else {
+            graphConfiguration = nil
+        }
+        thunderbirdUsername = workInbox["username"]
+    }
+
+    private func applyWorkInbox() {
+        outlookGeneration += 1
+        loadWorkInbox()
+        readings.removeValue(forKey: .outlook)
+        onStatusChange?()
+        refresh()
     }
 
     func refresh() {
@@ -123,8 +151,7 @@ final class InboxModel: ObservableObject {
                 outlookGeneration += 1
                 graphConfiguration = config
                 thunderbirdUsername = nil
-                UserDefaults.standard.removeObject(forKey: "thunderbirdUsername")
-                UserDefaults.standard.set(try JSONEncoder().encode(config), forKey: "outlookGraph")
+                settings.setWorkInbox(["clientID": config.clientID, "tenant": config.tenant])
                 record(count, source: .outlook)
                 if let previous, previous != config {
                     try await graph.disconnect(previous)
@@ -156,8 +183,7 @@ final class InboxModel: ObservableObject {
                 outlookGeneration += 1
                 graphConfiguration = nil
                 thunderbirdUsername = username
-                UserDefaults.standard.removeObject(forKey: "outlookGraph")
-                UserDefaults.standard.set(username, forKey: "thunderbirdUsername")
+                settings.setWorkInbox(username.map { ["username": $0] } ?? [:])
                 readings.removeValue(forKey: .outlook)
                 onStatusChange?()
                 refresh()
@@ -171,13 +197,14 @@ final class InboxModel: ObservableObject {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let model = InboxModel()
     private let settings = AppSettings()
+    private lazy var model = InboxModel(settings: settings)
     private let updater = AppUpdater()
     private var item: NSStatusItem!
     private var popover: NSPopover!
     private var popoverController: NSHostingController<InboxPopover>!
     private var timer: Timer?
+    private var settingsSyncTimer: Timer?
     private var historyWindow: NSWindow?
     private var setupWindow: NSWindow?
     private var settingsWindow: NSWindow?
@@ -206,9 +233,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onStatusChange = { [weak self] in self?.updateStatus() }
         settings.onAppearanceChange = { [weak self] in self?.updateStatus() }
         updateStatus()
-        model.refresh()
         settings.onRefreshIntervalChange = { [weak self] in self?.scheduleRefresh() }
         scheduleRefresh()
+        syncSettings()
+        model.refresh()
+        let settingsSyncTimer = Timer(timeInterval: 5, target: self, selector: #selector(syncSettings), userInfo: nil, repeats: true)
+        settingsSyncTimer.tolerance = 1
+        RunLoop.main.add(settingsSyncTimer, forMode: .common)
+        self.settingsSyncTimer = settingsSyncTimer
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
     }
 
@@ -227,6 +259,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func refresh() { model.refresh() }
+
+    @objc private func syncSettings() {
+        settings.syncUsingICloudByDefault(skipWorkInbox: model.connecting)
+    }
 
     private func updateStatus() {
         let values = InboxSource.allCases.map { source in

@@ -96,31 +96,13 @@ struct InboxPopover: View {
     }
 }
 
-private enum HistoryRange: String, CaseIterable, Identifiable {
-    case day = "24 hours", week = "7 days", month = "30 days", quarter = "90 days"
-    var id: Self { self }
-    var hours: Int {
-        switch self {
-        case .day: 24
-        case .week: 168
-        case .month: 720
-        case .quarter: 2160
-        }
-    }
-}
-
-private final class HistoryOptions: ObservableObject {
-    @Published var range: HistoryRange = .day
-}
-
 struct HistoryView: View {
     @ObservedObject var model: InboxModel
     @ObservedObject var settings: AppSettings
-    @StateObject private var options = HistoryOptions()
     var minimumWidth: CGFloat = 540
 
     var body: some View {
-        let range = options.range
+        let range = settings.historyRange
         let end = History.hour(of: .now)
         let start = end.addingTimeInterval(-Double(range.hours - 1) * 3600)
         let points = History.plot(model.samples, from: start, through: end)
@@ -130,7 +112,7 @@ struct HistoryView: View {
             : ["mail": settings.mailColor, "outlook": settings.outlookColor]
 
         VStack(alignment: .leading, spacing: 18) {
-            Picker("Time range", selection: $options.range) {
+            Picker("Time range", selection: $settings.historyRange) {
                 ForEach(HistoryRange.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -164,7 +146,7 @@ struct HistoryView: View {
                         LineMark(
                             x: .value("Hour", point.hour),
                             y: .value("Messages", point.count),
-                            series: .value("Sequence", "total-\(point.segment.timeIntervalSince1970)")
+                            series: .value("Sequence", "total")
                         )
                         .foregroundStyle(by: .value("Inbox", "total"))
                         .accessibilityLabel(Text("Total"))
@@ -192,7 +174,7 @@ struct HistoryView: View {
                 .frame(maxHeight: .infinity)
             }
             Text(model.historyError ?? (settings.showTotal
-                ? "Dots show the last successful reading in each hour. Solid lines connect available readings. The dotted total has gaps where either inbox is missing a reading."
+                ? "Dots show the last successful reading in each hour. Solid lines connect available readings. The dotted line connects totals from hours with readings for both inboxes."
                 : "Dots show the last successful reading in each hour. Lines connect available readings."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -341,6 +323,25 @@ struct SettingsView: View {
                 Toggle("Use graph colors for menu bar numbers", isOn: $settings.colorMenuBarNumbers)
                 Button("Reset Graph Colors", action: settings.resetColors)
                 Toggle("Show total as a dotted line in the graph", isOn: $settings.showTotal)
+                Divider()
+                Text("iCloud settings sync").font(.headline)
+                Text("Sync starts automatically when iCloud Drive is available. Use the same Apple Account on each Mac. Microsoft sign-in and inbox history are stored on each Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if settings.usesICloudSync {
+                    Text("Syncing with iCloud Drive").font(.caption).foregroundStyle(.secondary)
+                    Button("Turn Off Sync", action: settings.disableSync)
+                } else {
+                    if settings.syncFolder != nil {
+                        Text("Syncing with the folder you previously selected.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Turn Off Sync", action: settings.disableSync)
+                    }
+                    Button(settings.syncFolder == nil ? "Enable iCloud Sync" : "Switch to iCloud Sync",
+                           action: settings.enableICloudSync)
+                }
+                if let error = settings.syncError {
+                    Text(error).font(.caption).foregroundStyle(.secondary)
+                }
                 Divider()
                 Text("App updates").font(.headline)
                 Text("Installed version: \(updater.currentVersion)").foregroundStyle(.secondary)
